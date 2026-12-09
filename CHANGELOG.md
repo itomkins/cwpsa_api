@@ -1,0 +1,109 @@
+# Changelog
+
+Notable changes to `cwpsa_api`. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[semantic versioning](https://semver.org/) — while on `0.x`, a breaking change
+bumps the minor.
+
+Pin an exact version; this file is how you decide whether to move.
+
+## [Unreleased]
+
+## [0.4.0] — 2026-12-09
+
+The first public release.
+
+### Changed
+
+- **Published to PyPI under the MIT licence.** Install with
+  `pip install cwpsa-api`; the git-URL dependency used for earlier versions is
+  no longer the way to get it. Nothing in the package's API changed.
+
+## [0.3.0] — 2026-12-02
+
+### Added
+
+- **`connect_from_file(path, **kwargs)`** builds a `ConnectWiseClient` from a
+  `KEY=value` credentials file, and **`CredentialsError`** is what it raises;
+  both are exported from `cwpsa_api`. `cwpsa_api.credentials` also holds
+  `load_credentials(path)`, `parse_env_file(text, *, source)` and
+  `REQUIRED_KEYS`. This is the loader the developer scripts have used since
+  0.2.0, moved into the package so a consumer that installs it can use the
+  same strict reading: it refuses a file readable beyond its owner, refuses a
+  line it cannot parse or a repeated key, and names every missing key. The
+  path is a required argument. The package has no default location and reads
+  no environment variable to find one — where the file lives is the caller's
+  decision — so reaching the loader no longer needs a checkout's `src/` on
+  `sys.path`.
+
+### Changed
+
+- **The default credentials directory is now `~/.config/apikeys/`**, renamed
+  from `~/.config/iankeys/`. It holds one file per tool and is not specific to
+  any one person, so it should not have read as though it were. Only the
+  default moved; `CWPSA_ENV_FILE` overrides it as before, and nothing in the
+  shipped package is affected — `cw_settings.py` travels with the repository,
+  not the wheel, and is now a thin wrapper that supplies the path to
+  `cwpsa_api.credentials`. Move the directory to match, or set
+  `CWPSA_ENV_FILE`.
+
+## [0.2.0] — 2026-09-18
+
+The first release with tests behind it. Four behaviour changes, all of them
+turning a silent wrong answer into a loud one — so read **Changed** before
+bumping.
+
+### Changed
+
+- **`Endpoint.get(id)` no longer ignores list filters.** Passing `conditions`,
+  `child_conditions`, `custom_field_conditions`, `order_by`, `page` or
+  `page_size` alongside an id now raises `ValueError`. ConnectWise ignores those
+  on a single-resource fetch, so the request previously succeeded and returned
+  the resource whether or not it matched the filter — a caller asking "is this
+  ticket still open" could be told yes about a closed one.
+- **`Endpoint.count()` raises instead of returning `0`** when the response
+  carries no count field. Zero is a legitimate answer to "how many breached
+  SLA", which made that the most dangerous available way to be wrong.
+- **`dict_to_json_patch` accepts `dict | list`** in its signature, which is what
+  it already did and documented.
+- **`requires-python` is now `>=3.10`**, raised from `>=3.9`. Nothing had ever
+  run on 3.9; CI now proves 3.10 through 3.13 on every commit.
+
+### Added
+
+- **`fields=` works on a fetch by id** — `get(12345, fields=["id", "summary"])`.
+  It was accepted and silently dropped, so callers got the whole record back with
+  no sign that the request they wrote was not the request that was sent.
+- **`py.typed`**, so consumers actually get the type information. The library was
+  fully annotated and none of it was visible downstream: mypy skipped the package
+  entirely and every ConnectWise call came back as `Any`.
+- **Tests** — 687 of them, about 1.3 seconds, run against `respx` so none can
+  reach ConnectWise.
+- **CI** — ruff, `ruff format`, `uv lock --check` and mypy all gating, with the
+  suite on Python 3.10–3.13.
+
+### Fixed
+
+- **A ConnectWise error returned as a bare JSON array no longer crashes the
+  error path.** `_make_exception` called `.get` on the decoded body, so a 400
+  answered with `[{...}]` raised `AttributeError` and lost the status code with
+  it — a reportable validation failure became an unhandled crash.
+
+### Security
+
+- **Credentials moved out of the working tree** to `~/.config/iankeys/cwpsa.env`
+  (override with `CWPSA_ENV_FILE`), read through the new `src/cw_settings.py`.
+  They had been in `src/settings.py`, held back from git by a single
+  `.gitignore` line — which holds only as long as everything touching the
+  directory consults it. Nothing in the repository holds a secret now, so
+  keeping keys out of git no longer depends on a rule continuing to be applied.
+  The loader refuses a world-readable file, refuses a line it cannot parse
+  rather than skipping it, and never puts credentials into `os.environ`.
+
+## [0.1.0] — 2026-03-29
+
+Initial version: transport with auth, retry and error mapping; the generic
+`Endpoint` CRUD class; 144 endpoints across 12 modules; codebase discovery.
+
+[Unreleased]: https://github.com/itomkins/cwpsa_api/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/itomkins/cwpsa_api/releases/tag/v0.4.0

@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  # Deliberately NOT path-filtered. Branch protection requires these contexts,
+  # and a filtered trigger leaves a docs-only PR sitting on "Expected — waiting
+  # for status" forever, needing an admin bypass to merge. The suite is a
+  # couple of seconds; there is nothing to save.
+  #
+  # Branch lists are explicit, never a wildcard: a glob would quietly enrol
+  # future lanes that have never had a test run against them.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to the uv that generated the committed uv.lock, so `uv lock --check`
+  # cannot fail on resolver or lock-format skew. Bump it together with
+  # release.yml's, and re-lock when you do.
+  UV_VERSION: "0.12.15"
+
+jobs:
+  lint:
+    name: Lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: ${{ env.UV_VERSION }}
+          # The floor this library claims. Linting on the oldest supported
+          # version is what makes `target-version = "py310"` mean anything.
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Lock check
+        run: uv lock --check
+
+      - name: Lint
+        # Gates. The rule set is declared in pyproject.toml; the baseline is
+        # clean.
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type-check
+        # Gates rather than ratcheting: the baseline here was one error -- `dict_to_json_patch` declaring a `dict`
+        # parameter while documenting and handling a list -- so there was
+        # nothing to ratchet down from. Keep it clean rather than let a backlog
+        # accumulate that has to be cleared later.
+        #
+        # Covers all of `src`, not just the package: `cw_settings.py` is the
+        # only thing standing between a developer script and a live integration
+        # key, and the scripts are what actually run against production.
+        run: uv run mypy src
+
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      # One version failing is a fact worth having about that version, not a
+      # reason to stop finding out about the others.
+      fail-fast: false
+      matrix:
+        # Every version pyproject's `requires-python` claims. The floor was
+        # ">=3.9" for a year and nothing had ever run on it; a claim no job
+        # checks is a guess. This library exists partly for one-off scripts
+        # against whatever interpreter is to hand, so the range stays wide and
+        # stays proven.
+        python-version: ['3.10', '3.11', '3.12', '3.13']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Import the package the way a consumer does
+        # Consumers import `cwpsa_api` at module scope. A package that does not
+        # import is a total outage for them, and pytest reports it as a wall of collection errors rather
+        # than as the one thing that is wrong.
+        run: uv run python -c "import cwpsa_api; print(cwpsa_api.__version__)"
+
+      - name: Test
+        # `testpaths = ["tests"]` in pyproject scopes this. It matters more than
+        # it looks: `src/` holds developer scripts, one named `test.py`, which
+        # calls the live ConnectWise API at import.
+        run: uv run pytest -v --tb=short

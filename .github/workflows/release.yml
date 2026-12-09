@@ -1,0 +1,131 @@
+name: Release
+
+# A tag is a release: pushing `vX.Y.Z` publishes that version to PyPI, where it
+# is permanent -- a version can be yanked but its number can never be reused.
+# So this workflow first refuses a tag that is wrong: a version that disagrees
+# with the tag, a changelog with nothing to say about it, a failing gate, or a
+# wheel that does not install. Only then does it publish.
+#
+# Publishing uses PyPI trusted publishing (OIDC). There is no API token to
+# store or leak: PyPI trusts this repository, this workflow file and the `pypi`
+# environment below, and nothing else.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write  # create the GitHub Release
+  id-token: write  # PyPI trusted publishing
+
+env:
+  UV_VERSION: "0.12.15"
+
+jobs:
+  release:
+    name: Verify and release
+    runs-on: ubuntu-latest
+    # Must match the environment named in the PyPI trusted publisher. Add a
+    # required reviewer to it on GitHub for a manual gate before publishing.
+    environment:
+      name: pypi
+      url: https://pypi.org/project/cwpsa-api/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Tag must match the package version
+        # The classic way to ship a broken release: tag v0.3.0 against a tree
+        # that still says 0.2.0. PyPI would then hold a 0.2.0 that is not the
+        # 0.2.0 already published -- or refuse it, with the tag already pushed.
+        run: |
+          set -euo pipefail
+          tag_version="${GITHUB_REF_NAME#v}"
+          pkg_version="$(uv run python -c 'import cwpsa_api; print(cwpsa_api.__version__)')"
+          echo "tag=${GITHUB_REF_NAME} package=${pkg_version}"
+          if [ "$tag_version" != "$pkg_version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match __version__ ${pkg_version}"
+            exit 1
+          fi
+
+      - name: Changelog must describe this version
+        # A version with no changelog entry is one users cannot evaluate.
+        # Deciding whether to move from one pin to the next is the whole reason
+        # the file exists, so an empty one makes the tag much less useful than
+        # it looks.
+        run: uv run python .github/changelog.py "${GITHUB_REF_NAME#v}" --out release-notes.md
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Lock check
+        run: uv lock --check
+
+      - name: Type-check
+        run: uv run mypy src
+
+      - name: Test
+        # Re-run rather than trusting that CI passed on this commit: a tag can
+        # be moved, and the cheapest way to know this exact tree is sound is to
+        # check it here. The suite is under two seconds.
+        run: uv run pytest -q
+
+      - name: Build
+        run: uv build
+
+      - name: Installed wheel must import and be typed
+        # Proves the artifact a consumer actually resolves to, rather than the
+        # working tree it was built from. py.typed is checked because it is a
+        # packaging detail that fails silently: without it every ConnectWise
+        # call in a consumer's code degrades to `Any` and their type checker
+        # says nothing at all.
+        run: |
+          set -euo pipefail
+          uv venv --python 3.12 /tmp/verify
+          VIRTUAL_ENV=/tmp/verify uv pip install --quiet dist/*.whl
+          VIRTUAL_ENV=/tmp/verify uv run --no-project python - <<'PY'
+          import pathlib
+          import cwpsa_api
+          from cwpsa_api import ConnectWiseClient
+
+          installed = pathlib.Path(cwpsa_api.__file__).parent
+          assert (installed / "py.typed").is_file(), "wheel ships no py.typed marker"
+
+          client = ConnectWiseClient(
+              company_id="a", public_key="b", private_key="c", client_id="d",
+              api_url="https://example.invalid/apis/3.0",
+          )
+          assert repr(client.service.tickets) == "Endpoint('service/tickets')"
+          client.close()
+          print(f"verified cwpsa_api {cwpsa_api.__version__} from the built wheel")
+          PY
+
+      - name: Publish to PyPI
+        # Before the GitHub Release, so a release never exists for a version
+        # PyPI does not have.
+        run: uv publish --trusted-publishing always dist/*
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --notes-file release-notes.md \
+            --verify-tag

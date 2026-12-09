@@ -1,0 +1,104 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cwpsa-api"
+# Read from src/cwpsa_api/__init__.py so the number exists once. It was written
+# out in both places, which agree only until the first release that forgets one
+# -- and the copy that goes stale is the one consumers see at runtime.
+dynamic = ["version"]
+description = "Lightweight Python wrapper for the ConnectWise Manage PSA REST API"
+readme = "README.md"
+authors = [{ name = "Ian Tomkins" }]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["connectwise", "connectwise-manage", "psa", "api", "msp"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+# 3.10 is the floor the code actually needs and the floor CI proves on every
+# run. It was ">=3.9", which nothing had ever executed. This library exists
+# partly for one-off scripts against whatever interpreter is to hand, so the
+# floor stays as low as the code allows.
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "respx>=0.21",
+    "ruff>=0.4",
+    "mypy>=1.11",
+]
+
+[tool.hatch.version]
+path = "src/cwpsa_api/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cwpsa_api"]
+
+[project.urls]
+Source = "https://github.com/itomkins/cwpsa_api"
+Issues = "https://github.com/itomkins/cwpsa_api/issues"
+Changelog = "https://github.com/itomkins/cwpsa_api/blob/main/CHANGELOG.md"
+
+[tool.pytest.ini_options]
+# Scoped deliberately. `src/` holds developer scripts alongside the package,
+# one of them named `test.py`, and it calls the live ConnectWise API at import.
+# An unscoped `pytest` would collect it and run the suite against production.
+testpaths = ["tests"]
+# `src` on the path so the suite can import `cw_settings`, which lives beside
+# the scripts that use it rather than in the shipped package. The package reads
+# a credentials file only at a path its caller passes (`cwpsa_api.credentials`);
+# `cw_settings` is the part that supplies `~/.config/apikeys/cwpsa.env` or
+# `CWPSA_ENV_FILE`, and a library deployed to servers and laptops alike has no
+# business knowing about a path under someone's home directory.
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+# The baseline is clean, so a new finding is something to fix rather than a
+# number to watch.
+select = ["E", "F", "I", "UP", "B", "SIM", "BLE", "DTZ"]
+
+[tool.ruff.lint.per-file-ignores]
+# Developer scripts, not shipped: they import the gitignored `settings` module
+# and print to stdout. Linted for real errors, excused the import-order rule
+# that a top-level script with a local sibling import cannot satisfy.
+"src/extract_tickets.py" = ["E501"]
+
+[tool.mypy]
+# Non-strict, but gating in CI rather than ratcheting: the baseline was a
+# single error, so there was no backlog to work down first. Strict is the next
+# step here, not a permanent exemption.
+python_version = "3.10"
+strict = false
+ignore_missing_imports = true
+explicit_package_bases = true
+mypy_path = "src"
+
+[tool.ruff.lint.isort]
+# Named rather than inferred. Ruff's isort decides first-party membership by
+# looking on disk, which made `ruff check` pass locally and fail in CI for as
+# long as a gitignored `settings.py` sat in `src/` -- present here, absent
+# there, and the two classifications want opposite orderings. That module is
+# gone, so the trap is too; this stays because configuration is a better place
+# to settle the question than the contents of a working directory.
+known-first-party = ["cw_settings", "cwpsa_api"]

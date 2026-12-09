@@ -1,0 +1,38 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+*.db
+*.sqlite
+
+# Credentials — NEVER commit.
+#
+# Nothing here should hold a secret: credentials live outside the working tree
+# and src/cw_settings.py is the one place that says where. These entries are a
+# backstop for a file recreated by habit or by an old checkout, not the
+# mechanism keeping keys out of git — that is now the fact that there is no
+# secret in here to commit.
+src/settings.py
+*.env
+!*.env.example
+
+# Output directories
+output/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Plans and memory (local to developer)
+Plans/
+MEMORY/
