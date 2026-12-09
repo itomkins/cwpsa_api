@@ -114,9 +114,36 @@ jobs:
           print(f"verified cwpsa_api {cwpsa_api.__version__} from the built wheel")
           PY
 
+      - name: Is this version already on PyPI?
+        # A version can reach PyPI outside this workflow -- 0.4.0 was uploaded
+        # by hand before PyPI trusted this repository. Re-uploading it would
+        # fail and take the GitHub Release down with it, so a version PyPI
+        # already holds is skipped, loudly, and the release still gets made.
+        # Any answer other than "found" or "not found" stops the run: an
+        # outage must not be read as "not published yet".
+        id: pypi
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          status="$(curl -sS -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/cwpsa-api/${version}/json")"
+          case "$status" in
+            200)
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::cwpsa-api ${version} is already on PyPI; skipping upload"
+              ;;
+            404)
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::PyPI answered HTTP ${status} for cwpsa-api ${version}"
+              exit 1
+              ;;
+          esac
+
       - name: Publish to PyPI
         # Before the GitHub Release, so a release never exists for a version
         # PyPI does not have.
+        if: steps.pypi.outputs.published == 'false'
         run: uv publish --trusted-publishing always dist/*
 
       - name: Create the release
