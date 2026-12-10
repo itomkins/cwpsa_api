@@ -199,9 +199,8 @@ The 136 endpoints are not tested one at a time — `tests/test_modules.py`
 discovers the surface by introspection and asserts invariants over whatever it
 finds, so a new endpoint is covered the moment it is declared.
 
-`pytest` is scoped to `tests/` in `pyproject.toml` and must stay that way: `src/`
-holds developer scripts beside the package, one named `test.py`, which calls the
-live API at import.
+`pytest` is scoped to `tests/` in `pyproject.toml`. `src/` also holds developer
+scripts beside the package, which call the live API when run.
 
 [AGENTS.md](AGENTS.md) has the rest of the working notes — layout, and the
 strictness rules the credential loader is holding to.

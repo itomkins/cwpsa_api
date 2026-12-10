@@ -7,9 +7,10 @@ and how to use it; this file covers working *on* it.
 ## Two things to know before running anything
 
 **`pytest` is scoped to `tests/` in `pyproject.toml` and must stay that way.**
-`src/` holds developer scripts beside the package, one of them named `test.py`,
-and it calls the live ConnectWise API at import. An unscoped `pytest` collects
-it and runs the suite against production data.
+`src/` holds developer scripts beside the package that call the live
+ConnectWise API when run. Keep every script's body behind
+`if __name__ == "__main__":`, so that importing one, by a test runner, a type
+checker or an editor, never reaches production.
 
 **No secret belongs in this repository.** Credentials live outside the working
 tree (see below). Do not add a settings file, a `.env`, or a fixture with a real
