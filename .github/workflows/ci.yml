@@ -100,7 +100,6 @@ jobs:
         run: uv run python -c "import cwpsa_api; print(cwpsa_api.__version__)"
 
       - name: Test
-        # `testpaths = ["tests"]` in pyproject scopes this. It matters more than
-        # it looks: `src/` holds developer scripts, one named `test.py`, which
-        # calls the live ConnectWise API at import.
+        # `testpaths = ["tests"]` in pyproject scopes this. `src/` also holds
+        # developer scripts that call the live ConnectWise API when run.
         run: uv run pytest -v --tb=short

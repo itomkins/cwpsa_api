@@ -57,9 +57,10 @@ Issues = "https://github.com/itomkins/cwpsa_api/issues"
 Changelog = "https://github.com/itomkins/cwpsa_api/blob/main/CHANGELOG.md"
 
 [tool.pytest.ini_options]
-# Scoped deliberately. `src/` holds developer scripts alongside the package,
-# one of them named `test.py`, and it calls the live ConnectWise API at import.
-# An unscoped `pytest` would collect it and run the suite against production.
+# Scoped deliberately. `src/` holds developer scripts alongside the package
+# that call the live ConnectWise API when run. They are import-safe (each body
+# sits behind `if __name__ == "__main__"`), but nothing outside `tests/` is a
+# test, so nothing outside it is collected.
 testpaths = ["tests"]
 # `src` on the path so the suite can import `cw_settings`, which lives beside
 # the scripts that use it rather than in the shipped package. The package reads
