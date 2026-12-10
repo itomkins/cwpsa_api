@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import cached_property
 
+from cwpsa_api.auth import BasicAuth
 from cwpsa_api.codebase import discover_codebase
 from cwpsa_api.modules.company import CompanyModule
 from cwpsa_api.modules.configurations import ConfigurationsModule
@@ -74,10 +75,7 @@ class ConnectWiseClient:
 
         self._transport = HttpTransport(
             base_url,
-            company_id,
-            public_key,
-            private_key,
-            client_id,
+            BasicAuth(company_id, public_key, private_key, client_id),
             timeout=timeout,
             max_retries=max_retries,
             backoff_factor=backoff_factor,

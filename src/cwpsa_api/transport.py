@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import base64
 import time
 from collections.abc import Mapping
 from typing import Any
 
 import httpx
 
+from cwpsa_api.auth import Auth
 from cwpsa_api.exceptions import (
     AuthenticationError,
     ConnectWiseError,
@@ -38,10 +38,7 @@ class HttpTransport:
     def __init__(
         self,
         base_url: str,
-        company_id: str,
-        public_key: str,
-        private_key: str,
-        client_id: str,
+        auth: Auth,
         *,
         timeout: float = 30.0,
         max_retries: int = 3,
@@ -50,16 +47,14 @@ class HttpTransport:
         self._base_url = base_url.rstrip("/")
         self._max_retries = max_retries
         self._backoff_factor = backoff_factor
+        self._auth = auth
 
-        # Build auth header once: Basic base64(companyId+publicKey:privateKey)
-        credentials = f"{company_id}+{public_key}:{private_key}"
-        b64 = base64.b64encode(credentials.encode()).decode()
-
+        # Only what is not a credential lives on the client. Auth headers are
+        # asked for on each attempt (see ``request``), so one that expires can
+        # be renewed between requests.
         self._client = httpx.Client(
             base_url=self._base_url,
             headers={
-                "Authorization": f"Basic {b64}",
-                "clientId": client_id,
                 "Content-Type": "application/json",
                 "Accept": "application/json",
             },
@@ -97,7 +92,9 @@ class HttpTransport:
 
         for attempt in range(self._max_retries + 1):
             try:
-                resp = self._client.request(method, url, params=params, json=json)
+                resp = self._client.request(
+                    method, url, params=params, json=json, headers=dict(self._auth.headers())
+                )
             except httpx.HTTPError as exc:
                 last_exc = exc
                 if attempt < self._max_retries:
