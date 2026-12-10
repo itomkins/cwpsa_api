@@ -170,6 +170,15 @@ class ConnectWiseClient:
     # ------------------------------------------------------------------
 
     @property
+    def request_count(self) -> int:
+        """HTTP attempts this client has made, retries included.
+
+        For measuring what a piece of work costs against the account's API
+        rate budget: read it before and after, and take the difference.
+        """
+        return self._transport.request_count
+
+    @property
     def transport(self) -> HttpTransport:
         """Direct access to the HTTP transport for unlisted endpoints."""
         return self._transport
