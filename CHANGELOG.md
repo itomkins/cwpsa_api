@@ -29,6 +29,14 @@ Pin an exact version; this file is how you decide whether to move.
 
 ### Added
 
+- **`ConnectWiseClient.with_auth(auth, api_url=...)`** builds a client that
+  authenticates with a caller-supplied `Auth`, for reaching ConnectWise through
+  an API gateway. It runs no codebase discovery and sends no `clientId` unless
+  the auth does. The README has a bearer-token example.
+- **`Auth.refresh()`**, called once after a 401. If it returns `True`, the
+  request is retried once, immediately and without spending a backoff retry; a
+  second 401 is raised. The default returns `False`, so `BasicAuth` raises a
+  401 straight away as before.
 - **`Auth` and `BasicAuth`** in `cwpsa_api.auth`, exported from `cwpsa_api`.
   `BasicAuth` is the ConnectWise integration key; its `repr` names the company
   and public key and never the private key.

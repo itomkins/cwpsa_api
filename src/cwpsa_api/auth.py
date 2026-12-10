@@ -26,6 +26,21 @@ class Auth(ABC):
         credential expires can hand back a fresh one each time.
         """
 
+    def refresh(self) -> bool:
+        """Renew the credential after ConnectWise (or a gateway) answered 401.
+
+        Return ``True`` if the credential was renewed and the request is worth
+        repeating. The transport then retries it once, immediately; a second
+        401 is raised as :class:`~cwpsa_api.exceptions.AuthenticationError`.
+        A token cached until a margin before expiry can still be rejected
+        after clock skew or a long request, which is what this is for.
+
+        The default renews nothing and returns ``False``, so a 401 is raised
+        straight away. That is right for :class:`BasicAuth`: an integration
+        key that has been refused will be refused again.
+        """
+        return False
+
 
 class BasicAuth(Auth):
     """A ConnectWise API member's integration key.
