@@ -70,6 +70,33 @@ with connect_from_file("/path/to/cwpsa.env") as cw:
     ...
 ```
 
+Or, behind an API gateway that authenticates callers its own way and injects
+the ConnectWise credential itself, supply the auth and the gateway's URL:
+
+```python
+from cwpsa_api import Auth, ConnectWiseClient
+
+class BearerAuth(Auth):
+    def __init__(self, fetch_token):
+        self._fetch_token = fetch_token
+        self._token = fetch_token()
+
+    def headers(self):
+        return {"Authorization": f"Bearer {self._token}"}
+
+    def refresh(self):  # called once after a 401; True means "retry it"
+        self._token = self._fetch_token()
+        return True
+
+with ConnectWiseClient.with_auth(
+    BearerAuth(get_token), api_url="https://gateway.example.com/cw-manage"
+) as cw:
+    ...
+```
+
+`headers()` is asked for on every request, so a token can be renewed between
+calls. No codebase discovery runs and no `clientId` is sent with a custom auth.
+
 `host` is resolved to a full API URL by querying ConnectWise's `companyinfo`
 endpoint once at construction. Pass `codebase=` to skip that round trip, or
 `api_url=` to bypass it entirely (on-premise, or pointing at a proxy).

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import cached_property
 
-from cwpsa_api.auth import BasicAuth
+from cwpsa_api.auth import Auth, BasicAuth
 from cwpsa_api.codebase import discover_codebase
 from cwpsa_api.modules.company import CompanyModule
 from cwpsa_api.modules.configurations import ConfigurationsModule
@@ -80,6 +80,38 @@ class ConnectWiseClient:
             max_retries=max_retries,
             backoff_factor=backoff_factor,
         )
+
+    @classmethod
+    def with_auth(
+        cls,
+        auth: Auth,
+        *,
+        api_url: str,
+        timeout: float = 30.0,
+        max_retries: int = 3,
+        backoff_factor: float = 1.0,
+    ) -> ConnectWiseClient:
+        """Build a client that authenticates with a caller-supplied *auth*.
+
+        For reaching ConnectWise through something other than an integration
+        key: typically an API gateway that authenticates the caller with its
+        own scheme, such as an OAuth bearer token, and injects the ConnectWise
+        credential itself.
+
+        *api_url* is required, and is the full base URL the gateway serves the
+        API at. No codebase discovery runs: discovery calls ConnectWise's
+        unauthenticated ``companyinfo`` endpoint, which means nothing to a
+        gateway. No ``clientId`` header is sent unless *auth* sends one.
+        """
+        client = cls.__new__(cls)
+        client._transport = HttpTransport(
+            api_url.rstrip("/"),
+            auth,
+            timeout=timeout,
+            max_retries=max_retries,
+            backoff_factor=backoff_factor,
+        )
+        return client
 
     # ------------------------------------------------------------------
     # Modules

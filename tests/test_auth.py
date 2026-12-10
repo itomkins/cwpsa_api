@@ -15,6 +15,7 @@ import respx
 
 from cwpsa_api import ConnectWiseClient
 from cwpsa_api.auth import Auth, BasicAuth
+from cwpsa_api.exceptions import AuthenticationError
 from cwpsa_api.transport import HttpTransport
 from tests.conftest import API_URL, CREDENTIALS
 
@@ -120,3 +121,114 @@ def test_the_client_signature_is_unchanged_and_still_sends_basic_auth() -> None:
     headers = route.calls.last.request.headers
     assert headers["Authorization"].startswith("Basic ")
     assert headers["clientId"] == CREDENTIALS["client_id"]
+
+
+# ----------------------------------------------------------------------
+# Caller-supplied auth: with_auth and refresh after a 401
+# ----------------------------------------------------------------------
+
+GATEWAY = "https://gateway.example.com/cw-manage"
+
+
+class RefreshingAuth(Auth):
+    """A bearer token that can be renewed, and records that it was."""
+
+    def __init__(self) -> None:
+        self.token = "old"
+        self.refreshes = 0
+
+    def headers(self) -> Mapping[str, str]:
+        return {"Authorization": f"Bearer {self.token}"}
+
+    def refresh(self) -> bool:
+        self.refreshes += 1
+        self.token = f"new-{self.refreshes}"
+        return True
+
+
+@respx.mock
+def test_with_auth_sends_the_callers_headers_to_the_given_url() -> None:
+    route = respx.get(f"{GATEWAY}/service/tickets").mock(return_value=httpx.Response(200, json=[]))
+
+    with ConnectWiseClient.with_auth(RefreshingAuth(), api_url=f"{GATEWAY}/") as cw:
+        cw.service.tickets.get()
+
+    headers = route.calls.last.request.headers
+    assert headers["Authorization"] == "Bearer old"
+    assert "clientId" not in headers
+
+
+@respx.mock
+def test_with_auth_runs_no_codebase_discovery() -> None:
+    """Discovery is an unauthenticated call to ConnectWise's companyinfo, which
+    means nothing to a gateway. respx raises on any undeclared request, so
+    building the client making one would fail here."""
+
+    cw = ConnectWiseClient.with_auth(RefreshingAuth(), api_url=GATEWAY)
+    cw.close()
+
+    assert len(respx.calls) == 0
+
+
+@respx.mock
+def test_a_401_is_retried_once_with_a_renewed_credential() -> None:
+    route = respx.get(f"{GATEWAY}/service/tickets").mock(
+        side_effect=[httpx.Response(401), httpx.Response(200, json=[{"id": 1}])]
+    )
+    auth = RefreshingAuth()
+
+    with ConnectWiseClient.with_auth(auth, api_url=GATEWAY, max_retries=0) as cw:
+        assert cw.service.tickets.get() == [{"id": 1}]
+
+    assert auth.refreshes == 1
+    sent = [call.request.headers["Authorization"] for call in route.calls]
+    assert sent == ["Bearer old", "Bearer new-1"]
+
+
+@respx.mock
+def test_a_second_401_is_raised_rather_than_refreshed_again() -> None:
+    """Refresh-and-retry is bounded to once: a credential that is refused twice
+    is not going to be accepted on the third try."""
+
+    route = respx.get(f"{GATEWAY}/service/tickets").mock(return_value=httpx.Response(401))
+    auth = RefreshingAuth()
+
+    with (
+        ConnectWiseClient.with_auth(auth, api_url=GATEWAY, max_retries=3) as cw,
+        pytest.raises(AuthenticationError),
+    ):
+        cw.service.tickets.get()
+
+    assert auth.refreshes == 1
+    assert route.call_count == 2
+
+
+@respx.mock
+def test_a_401_with_basic_auth_is_raised_without_a_retry() -> None:
+    """A refused integration key will be refused again, and repeated failures
+    can lock it out at the ConnectWise end."""
+
+    route = respx.get(TICKETS).mock(return_value=httpx.Response(401))
+
+    with (
+        ConnectWiseClient(**CREDENTIALS, api_url=API_URL, max_retries=3) as cw,
+        pytest.raises(AuthenticationError),
+    ):
+        cw.service.tickets.get()
+
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_refresh_does_not_spend_a_backoff_retry(sleeps: list[float]) -> None:
+    """The two bounds are separate: a refresh happens even with retries off,
+    and does not sleep."""
+
+    respx.get(f"{GATEWAY}/service/tickets").mock(
+        side_effect=[httpx.Response(401), httpx.Response(200, json=[])]
+    )
+
+    with ConnectWiseClient.with_auth(RefreshingAuth(), api_url=GATEWAY, max_retries=0) as cw:
+        cw.service.tickets.get()
+
+    assert sleeps == []

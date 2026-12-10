@@ -88,39 +88,42 @@ class HttpTransport:
             ConnectWiseError: (or a subclass) on any non-2xx response.
         """
         url = f"/{path.lstrip('/')}"
-        last_exc: Exception | None = None
+        # Two separate bounds. ``retries`` counts backoff retries for transient
+        # failures and is capped by ``max_retries``. ``refreshed`` allows one
+        # immediate retry after a 401, if the auth says it renewed its
+        # credential; it costs no backoff retry and can happen only once.
+        retries = 0
+        refreshed = False
 
-        for attempt in range(self._max_retries + 1):
+        while True:
             try:
                 resp = self._client.request(
                     method, url, params=params, json=json, headers=dict(self._auth.headers())
                 )
             except httpx.HTTPError as exc:
-                last_exc = exc
-                if attempt < self._max_retries:
-                    time.sleep(self._compute_wait(None, attempt))
+                if retries < self._max_retries:
+                    time.sleep(self._compute_wait(None, retries))
+                    retries += 1
                     continue
                 raise ConnectWiseError(f"HTTP request failed: {exc}") from exc
 
             if resp.is_success:
                 return resp
 
+            if resp.status_code == 401 and not refreshed and self._auth.refresh():
+                refreshed = True
+                continue
+
             # Retry on 429 or 5xx
-            if resp.status_code == 429 or resp.status_code >= 500:
-                last_exc = self._make_exception(resp)
-                if attempt < self._max_retries:
-                    time.sleep(self._compute_wait(resp, attempt))
-                    continue
+            if (resp.status_code == 429 or resp.status_code >= 500) and (
+                retries < self._max_retries
+            ):
+                time.sleep(self._compute_wait(resp, retries))
+                retries += 1
+                continue
 
             # Non-retryable error or retries exhausted
             raise self._make_exception(resp)
-
-        # Unreachable: every path through the loop returns, raises, or retries,
-        # and the last iteration cannot retry. Kept as a raise rather than a
-        # fallback so that if it ever does become reachable it fails loudly.
-        raise ConnectWiseError(
-            f"Request failed after {self._max_retries + 1} attempts"
-        ) from last_exc
 
     def close(self) -> None:
         """Close the underlying ``httpx.Client``."""
