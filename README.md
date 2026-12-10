@@ -96,6 +96,10 @@ catches the lot while callers that care can branch:
 | 429 | `RateLimitError` (carries `retry_after`) |
 | 5xx | `ServerError` |
 
+`get_all` adds two of its own: `PaginationLimitError` if it is still receiving
+full pages after `max_pages` (default 1000), and `UnexpectedResponseError` if a
+page is not a list of objects.
+
 429 and 5xx are retried with exponential backoff, honouring `Retry-After` when
 ConnectWise sends one. 4xx is not retried — it will still be a 404 in two
 seconds, and retrying it spends the rate budget the real work needs.

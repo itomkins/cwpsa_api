@@ -14,6 +14,7 @@ import pytest
 import respx
 
 from cwpsa_api.endpoint import Endpoint
+from cwpsa_api.exceptions import PaginationLimitError, UnexpectedResponseError
 from cwpsa_api.transport import HttpTransport
 from tests.conftest import API_URL
 
@@ -201,6 +202,70 @@ def test_get_all_is_lazy(tickets: Endpoint) -> None:
     assert route.call_count == 0
     assert next(rows)["id"] == 1
     assert route.call_count == 1
+
+
+@respx.mock
+def test_get_all_raises_rather_than_walking_full_pages_forever(tickets: Endpoint) -> None:
+    """A proxy that ignores ``page`` answers page 1 every time. Without a bound
+    the generator never ends; with a silent ``break`` the caller gets a
+    truncated set that looks complete. It has to be an error."""
+
+    route = respx.get(TICKETS).mock(return_value=httpx.Response(200, json=[{"id": 1}]))
+
+    with pytest.raises(PaginationLimitError, match=r"service/tickets.*after 3 pages"):
+        list(tickets.get_all(page_size=1, max_pages=3))
+
+    assert route.call_count == 3
+
+
+@respx.mock
+def test_get_all_yields_every_row_before_reaching_the_bound(tickets: Endpoint) -> None:
+    """The rows already fetched are delivered; the error comes after them."""
+
+    respx.get(TICKETS).mock(return_value=httpx.Response(200, json=[{"id": 1}]))
+    seen: list[int] = []
+
+    with pytest.raises(PaginationLimitError):
+        for row in tickets.get_all(page_size=1, max_pages=2):
+            seen.append(row["id"])
+
+    assert seen == [1, 1]
+
+
+@respx.mock
+def test_get_all_finishing_on_its_last_allowed_page_is_not_an_error(tickets: Endpoint) -> None:
+    respx.get(TICKETS).mock(
+        side_effect=[
+            httpx.Response(200, json=[{"id": 1}]),
+            httpx.Response(200, json=[]),
+        ]
+    )
+
+    assert [row["id"] for row in tickets.get_all(page_size=1, max_pages=2)] == [1]
+
+
+def test_get_all_refuses_a_max_pages_below_one(tickets: Endpoint) -> None:
+    with pytest.raises(ValueError, match="max_pages"):
+        list(tickets.get_all(max_pages=0))
+
+
+@respx.mock
+def test_get_all_refuses_a_page_that_is_not_a_list(tickets: Endpoint) -> None:
+    """Iterating an object yields its keys, so ``{"message": ...}`` would come
+    back as one row called "message" rather than as an error."""
+
+    respx.get(TICKETS).mock(return_value=httpx.Response(200, json={"message": "proxy says no"}))
+
+    with pytest.raises(UnexpectedResponseError, match=r"service/tickets page 1.*array.*dict"):
+        list(tickets.get_all())
+
+
+@respx.mock
+def test_get_all_refuses_a_row_that_is_not_an_object(tickets: Endpoint) -> None:
+    respx.get(TICKETS).mock(return_value=httpx.Response(200, json=[{"id": 1}, 7]))
+
+    with pytest.raises(UnexpectedResponseError, match=r"page 1, row 1.*object.*int"):
+        list(tickets.get_all())
 
 
 # ----------------------------------------------------------------------

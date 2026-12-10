@@ -9,6 +9,23 @@ Pin an exact version; this file is how you decide whether to move.
 
 ## [Unreleased]
 
+### Changed
+
+- **`get_all` is bounded.** It takes `max_pages` (default 1000) and raises
+  `PaginationLimitError` if every one of those pages came back full, rather
+  than walking forever. A server or proxy that ignores the `page` parameter
+  answered page 1 on every request, so the generator never ended. Pass a
+  larger `max_pages` if a result set really is over a million rows.
+- **`get_all` checks each page's shape.** A page that is not a JSON array, or
+  a row that is not an object, raises `UnexpectedResponseError` naming the
+  path, page and row. Previously an object such as `{"message": ...}` was
+  iterated as its keys and came back as bogus rows.
+
+### Added
+
+- `PaginationLimitError` and `UnexpectedResponseError`, both subclasses of
+  `ConnectWiseError` and exported from `cwpsa_api`.
+
 ## [0.5.0] — 2026-12-10
 
 ### Fixed
