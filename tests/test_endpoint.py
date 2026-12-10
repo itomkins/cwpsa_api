@@ -1,4 +1,4 @@
-"""The generic CRUD endpoint — one class standing in for 144 resources.
+"""The generic CRUD endpoint — one class standing in for 136 resources.
 
 Because every resource shares this code, a defect here is a defect everywhere
 at once.  The parameter mapping in particular is load-bearing: ConnectWise

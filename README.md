@@ -1,7 +1,7 @@
 # cwpsa_api
 
 A small, dependency-light Python wrapper for the **ConnectWise Manage PSA REST
-API**: 144 endpoints across 12 modules, one generic CRUD class behind all of
+API**: 136 endpoints across 12 modules, one generic CRUD class behind all of
 them, and `httpx` as the only runtime dependency.
 
 It exists so that a one-off question about ConnectWise does not need a project
@@ -152,7 +152,7 @@ environment.
 
 ```console
 $ uv sync --extra dev
-$ uv run pytest          # 717 tests, ~1.4s
+$ uv run pytest          # 685 tests, ~1.3s
 $ uv run ruff check .
 $ uv run mypy src
 ```
@@ -162,7 +162,7 @@ Tests run against `respx`, which intercepts at httpx's transport layer: the real
 request raises rather than reaching ConnectWise, so the suite cannot touch live
 data.
 
-The 144 endpoints are not tested one at a time — `tests/test_modules.py`
+The 136 endpoints are not tested one at a time — `tests/test_modules.py`
 discovers the surface by introspection and asserts invariants over whatever it
 finds, so a new endpoint is covered the moment it is declared.
 

@@ -63,7 +63,7 @@ moves the whole file or nothing.
 
 ```console
 $ uv sync --extra dev
-$ uv run pytest          # 717 tests, ~1.4s
+$ uv run pytest          # 685 tests, ~1.3s
 $ uv run ruff check .
 $ uv run ruff format --check .
 $ uv run mypy src
@@ -81,7 +81,7 @@ request it was not told to expect, so no test can reach ConnectWise.
 **Adding an endpoint needs no test.** `tests/test_modules.py` discovers the
 surface by introspection and asserts invariants over whatever it finds, so a new
 `cached_property` is covered the moment it is declared. Don't add a test per
-endpoint — 144 tests asserting the same thing is how a table like this stops
+endpoint — 136 tests asserting the same thing is how a table like this stops
 being added to.
 
 `ruff`'s isort has `known-first-party` pinned in `pyproject.toml` rather than

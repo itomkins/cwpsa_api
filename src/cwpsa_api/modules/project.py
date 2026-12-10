@@ -1,4 +1,4 @@
-"""Project module — projects, phases, statuses, tickets."""
+"""Project module — projects, statuses, tickets."""
 
 from __future__ import annotations
 
@@ -14,10 +14,6 @@ class ProjectModule(Module):
     @cached_property
     def projects(self) -> Endpoint:
         return self._endpoint("projects")
-
-    @cached_property
-    def phases(self) -> Endpoint:
-        return self._endpoint("phases")
 
     @cached_property
     def statuses(self) -> Endpoint:

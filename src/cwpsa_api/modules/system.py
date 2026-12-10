@@ -48,14 +48,6 @@ class SystemModule(Module):
         return self._endpoint("securityRoles")
 
     @cached_property
-    def my_account(self) -> Endpoint:
-        return self._endpoint("myAccount")
-
-    @cached_property
-    def my_company(self) -> Endpoint:
-        return self._endpoint("myCompany")
-
-    @cached_property
     def my_members(self) -> Endpoint:
         return self._endpoint("myMembers")
 
@@ -102,10 +94,6 @@ class SystemModule(Module):
     @cached_property
     def time_zones(self) -> Endpoint:
         return self._endpoint("cwTimeZones")
-
-    @cached_property
-    def document_types(self) -> Endpoint:
-        return self._endpoint("documentTypes")
 
     @cached_property
     def bundles(self) -> Endpoint:

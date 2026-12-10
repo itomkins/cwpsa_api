@@ -9,6 +9,36 @@ Pin an exact version; this file is how you decide whether to move.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`cw.configurations.types` now reaches ConnectWise.** It requested
+  `/configurations/types`, which does not exist; configuration types are
+  served under `/company/configurations/types`. The module path is now
+  `company/configurations`, so the attribute is unchanged.
+- **`cw.finance.agreement_types` now requests `/finance/agreements/types`.**
+  `/finance/agreementTypes` returns 404.
+
+### Removed
+
+Eight endpoints whose paths 404 against ConnectWise. Every call to them
+raised `NotFoundError`, so nothing can have depended on them working. Code
+that names one now raises `AttributeError` where it used to raise
+`NotFoundError`, though, so treat this as breaking on `0.x`.
+
+- `cw.company.payment_types`: use `cw.expense.payment_types`.
+- `cw.company.expense_types`: use `cw.expense.types`.
+- `cw.project.phases`: phases are per project, so use
+  `cw.project.projects.child(project_id, "phases")`.
+- `cw.finance.accounting`: not a collection. ConnectWise serves only its
+  children (`finance/accounting/batches`, `…/unpostedinvoices`); reach them
+  through `cw.transport` until they are wrapped.
+- `cw.finance.closed_invoices`, `cw.system.document_types`,
+  `cw.system.my_account`, `cw.system.my_company`: no equivalent confirmed.
+
+Found by issuing a one-row `GET` against every declared endpoint on the live
+API. The test suite could not catch these: it asserts that each endpoint
+requests the URL it advertises, and a wrong path does that faithfully.
+
 ## [0.4.0] — 2026-12-09
 
 The first public release.

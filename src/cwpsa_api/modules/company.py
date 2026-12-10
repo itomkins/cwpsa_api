@@ -56,10 +56,6 @@ class CompanyModule(Module):
         return self._endpoint("ownershipTypes")
 
     @cached_property
-    def payment_types(self) -> Endpoint:
-        return self._endpoint("paymentTypes")
-
-    @cached_property
     def market_descriptions(self) -> Endpoint:
         return self._endpoint("marketDescriptions")
 
@@ -82,7 +78,3 @@ class CompanyModule(Module):
     @cached_property
     def entity_types(self) -> Endpoint:
         return self._endpoint("entityTypes")
-
-    @cached_property
-    def expense_types(self) -> Endpoint:
-        return self._endpoint("expenseTypes")

@@ -145,7 +145,7 @@ def test_every_module_shares_the_one_transport(client: ConnectWiseClient) -> Non
 
 
 def test_the_transport_is_reachable_for_unlisted_endpoints(client: ConnectWiseClient) -> None:
-    """The library covers 144 endpoints and ConnectWise has more.  Without this
+    """The library covers 136 endpoints and ConnectWise has more.  Without this
     the answer to "that one is not wrapped yet" is a fork."""
 
     assert isinstance(client.transport, HttpTransport)
