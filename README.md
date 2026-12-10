@@ -76,6 +76,7 @@ the ConnectWise credential itself, supply the auth and the gateway's URL:
 ```python
 from cwpsa_api import Auth, ConnectWiseClient
 
+
 class BearerAuth(Auth):
     def __init__(self, fetch_token):
         self._fetch_token = fetch_token
@@ -87,6 +88,7 @@ class BearerAuth(Auth):
     def refresh(self):  # called once after a 401; True means "retry it"
         self._token = self._fetch_token()
         return True
+
 
 with ConnectWiseClient.with_auth(
     BearerAuth(get_token), api_url="https://gateway.example.com/cw-manage"
