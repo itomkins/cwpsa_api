@@ -16,6 +16,7 @@ import httpx
 import pytest
 import respx
 
+from cwpsa_api.auth import BasicAuth
 from cwpsa_api.exceptions import (
     AuthenticationError,
     ConnectWiseError,
@@ -72,7 +73,7 @@ def test_a_path_is_resolved_the_same_way_with_or_without_a_leading_slash() -> No
     one of them eating the codebase segment out of the base URL."""
 
     route = respx.get(TICKETS).mock(return_value=httpx.Response(200, json=[]))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=0)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=0)
 
     http.request("GET", "service/tickets")
     http.request("GET", "/service/tickets")
@@ -84,7 +85,7 @@ def test_a_path_is_resolved_the_same_way_with_or_without_a_leading_slash() -> No
 @respx.mock
 def test_a_trailing_slash_on_the_base_url_does_not_double_up() -> None:
     route = respx.get(TICKETS).mock(return_value=httpx.Response(200, json=[]))
-    http = HttpTransport(f"{API_URL}/", **CREDENTIALS, max_retries=0)
+    http = HttpTransport(f"{API_URL}/", BasicAuth(**CREDENTIALS), max_retries=0)
 
     http.request("GET", "service/tickets")
     http.close()
@@ -260,7 +261,7 @@ def test_a_rate_limit_is_retried_and_the_retry_succeeds(sleeps: list[float]) -> 
     route = respx.get(TICKETS).mock(
         side_effect=[httpx.Response(429), httpx.Response(200, json=[{"id": 1}])]
     )
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
 
     assert http.request("GET", "service/tickets").json() == [{"id": 1}]
     http.close()
@@ -274,7 +275,7 @@ def test_a_server_error_is_retried(sleeps: list[float]) -> None:
     route = respx.get(TICKETS).mock(
         side_effect=[httpx.Response(500), httpx.Response(502), httpx.Response(200, json=[])]
     )
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
 
     http.request("GET", "service/tickets")
     http.close()
@@ -286,7 +287,7 @@ def test_a_server_error_is_retried(sleeps: list[float]) -> None:
 @respx.mock
 def test_backoff_doubles_and_respects_the_factor(sleeps: list[float]) -> None:
     respx.get(TICKETS).mock(return_value=httpx.Response(500))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3, backoff_factor=0.5)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3, backoff_factor=0.5)
 
     with pytest.raises(ServerError):
         http.request("GET", "service/tickets")
@@ -301,7 +302,7 @@ def test_retries_are_bounded_and_end_in_the_real_error(sleeps: list[float]) -> N
     bound is the point, and the last error reaches the caller."""
 
     route = respx.get(TICKETS).mock(return_value=httpx.Response(429, json={"message": "slow down"}))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=2)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=2)
 
     with pytest.raises(RateLimitError, match="slow down"):
         http.request("GET", "service/tickets")
@@ -317,7 +318,7 @@ def test_a_client_error_is_not_retried(sleeps: list[float]) -> None:
     limit that the real work needs."""
 
     route = respx.get(TICKETS).mock(return_value=httpx.Response(404, json={"message": "no"}))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
 
     with pytest.raises(NotFoundError):
         http.request("GET", "service/tickets")
@@ -338,7 +339,7 @@ def test_retry_after_is_preferred_over_the_backoff_schedule(sleeps: list[float])
             httpx.Response(200, json=[]),
         ]
     )
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
 
     http.request("GET", "service/tickets")
     http.close()
@@ -358,7 +359,7 @@ def test_a_retry_after_http_date_falls_back_to_the_schedule(sleeps: list[float])
             httpx.Response(200, json=[]),
         ]
     )
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
 
     http.request("GET", "service/tickets")
     http.close()
@@ -371,7 +372,7 @@ def test_the_rate_limit_error_carries_retry_after(sleeps: list[float]) -> None:
     """A caller scheduling its next poll needs the number, not just the type."""
 
     respx.get(TICKETS).mock(return_value=httpx.Response(429, headers={"Retry-After": "30"}))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=0)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=0)
 
     with pytest.raises(RateLimitError) as caught:
         http.request("GET", "service/tickets")
@@ -383,7 +384,7 @@ def test_the_rate_limit_error_carries_retry_after(sleeps: list[float]) -> None:
 @respx.mock
 def test_a_connection_failure_is_retried_then_wrapped(sleeps: list[float]) -> None:
     route = respx.get(TICKETS).mock(side_effect=httpx.ConnectError("connection refused"))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=2)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=2)
 
     with pytest.raises(ConnectWiseError, match="HTTP request failed"):
         http.request("GET", "service/tickets")
@@ -398,7 +399,7 @@ def test_a_transient_connection_failure_recovers(sleeps: list[float]) -> None:
     route = respx.get(TICKETS).mock(
         side_effect=[httpx.ConnectError("reset"), httpx.Response(200, json=[{"id": 9}])]
     )
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=3)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
 
     assert http.request("GET", "service/tickets").json() == [{"id": 9}]
     http.close()
@@ -409,7 +410,7 @@ def test_a_transient_connection_failure_recovers(sleeps: list[float]) -> None:
 @respx.mock
 def test_max_retries_zero_means_exactly_one_attempt(sleeps: list[float]) -> None:
     route = respx.get(TICKETS).mock(return_value=httpx.Response(500))
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=0)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=0)
 
     with pytest.raises(ServerError):
         http.request("GET", "service/tickets")

@@ -18,6 +18,7 @@ from collections.abc import Iterator
 import pytest
 
 from cwpsa_api import ConnectWiseClient
+from cwpsa_api.auth import BasicAuth
 from cwpsa_api.transport import HttpTransport
 
 API_URL = "https://api-eu.myconnectwise.net/v4_6_release/apis/3.0"
@@ -57,7 +58,7 @@ def transport() -> Iterator[HttpTransport]:
     sees exactly one request per call; the retry tests opt back in explicitly.
     """
 
-    http = HttpTransport(API_URL, **CREDENTIALS, max_retries=0)
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=0)
     yield http
     http.close()
 

@@ -11,6 +11,12 @@ Pin an exact version; this file is how you decide whether to move.
 
 ### Changed
 
+- **`HttpTransport` takes an `Auth` object** instead of four credential
+  strings, and asks it for headers on every attempt, retries included. Build
+  one with `HttpTransport(base_url, BasicAuth(company_id, public_key,
+  private_key, client_id), ...)`. This only matters if you construct the
+  transport yourself: `ConnectWiseClient`'s signature is unchanged, and the
+  Basic header it sends is byte-identical.
 - **`get_all` is bounded.** It takes `max_pages` (default 1000) and raises
   `PaginationLimitError` if every one of those pages came back full, rather
   than walking forever. A server or proxy that ignores the `page` parameter
@@ -23,6 +29,9 @@ Pin an exact version; this file is how you decide whether to move.
 
 ### Added
 
+- **`Auth` and `BasicAuth`** in `cwpsa_api.auth`, exported from `cwpsa_api`.
+  `BasicAuth` is the ConnectWise integration key; its `repr` names the company
+  and public key and never the private key.
 - `PaginationLimitError` and `UnexpectedResponseError`, both subclasses of
   `ConnectWiseError` and exported from `cwpsa_api`.
 
