@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any, overload
 
+from cwpsa_api.exceptions import PaginationLimitError, UnexpectedResponseError
 from cwpsa_api.patch import dict_to_json_patch
 from cwpsa_api.transport import HttpTransport
 
@@ -114,15 +115,26 @@ class Endpoint:
         order_by: str | None = None,
         fields: list[str] | None = None,
         page_size: int = 1000,
+        max_pages: int = 1000,
     ) -> Iterator[dict[str, Any]]:
         """Auto-paginate through *all* matching resources.
 
         Yields one ``dict`` at a time.  Fetches page-by-page with
         *page_size* items per request (max 1000).  Stops when a page
         returns fewer items than *page_size*.
+
+        Raises :class:`~cwpsa_api.exceptions.PaginationLimitError` if
+        *max_pages* pages have all come back full: either the result set
+        really is that large (raise *max_pages*), or something between here
+        and ConnectWise is ignoring the ``page`` parameter and would otherwise
+        repeat page 1 forever.  Raises
+        :class:`~cwpsa_api.exceptions.UnexpectedResponseError` if a page is not
+        a list of objects.
         """
-        page = 1
-        while True:
+        if max_pages < 1:
+            raise ValueError(f"max_pages must be at least 1, got {max_pages}")
+
+        for page in range(1, max_pages + 1):
             params = self._build_params(
                 conditions=conditions,
                 child_conditions=child_conditions,
@@ -133,11 +145,30 @@ class Endpoint:
                 page_size=page_size,
             )
             resp = self._transport.request("GET", self._path, params=params)
-            items: list[dict[str, Any]] = resp.json()
+            items = self._page_rows(resp.json(), page)
             yield from items
             if len(items) < page_size:
-                break
-            page += 1
+                return
+
+        raise PaginationLimitError(
+            f"{self._path}: still receiving full pages of {page_size} after "
+            f"{max_pages} pages. Pass a larger max_pages if the result set really "
+            f"is that large; otherwise the server may be ignoring the page parameter"
+        )
+
+    def _page_rows(self, body: Any, page: int) -> list[dict[str, Any]]:
+        """Check that a page is a list of objects, as ConnectWise promises."""
+        if not isinstance(body, list):
+            raise UnexpectedResponseError(
+                f"{self._path} page {page}: expected a JSON array, got {type(body).__name__}"
+            )
+        for index, row in enumerate(body):
+            if not isinstance(row, dict):
+                raise UnexpectedResponseError(
+                    f"{self._path} page {page}, row {index}: expected a JSON object, "
+                    f"got {type(row).__name__}"
+                )
+        return body
 
     def count(
         self,

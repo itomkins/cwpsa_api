@@ -8,8 +8,10 @@ from cwpsa_api.exceptions import (
     ConnectWiseError,
     ForbiddenError,
     NotFoundError,
+    PaginationLimitError,
     RateLimitError,
     ServerError,
+    UnexpectedResponseError,
     ValidationError,
 )
 
@@ -22,8 +24,10 @@ __all__ = [
     "ConnectWiseError",
     "ForbiddenError",
     "NotFoundError",
+    "PaginationLimitError",
     "RateLimitError",
     "ServerError",
+    "UnexpectedResponseError",
     "ValidationError",
 ]
 

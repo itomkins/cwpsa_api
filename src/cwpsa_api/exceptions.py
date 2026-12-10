@@ -57,3 +57,19 @@ class RateLimitError(ConnectWiseError):
 
 class ServerError(ConnectWiseError):
     """5xx — ConnectWise server-side error."""
+
+
+class UnexpectedResponseError(ConnectWiseError):
+    """A successful response whose body is not the shape the API promises.
+
+    Raised rather than coerced: iterating an object where a list was expected
+    yields its keys, which is a wrong answer that looks like a right one.
+    """
+
+
+class PaginationLimitError(ConnectWiseError):
+    """``get_all`` was still receiving full pages when it reached ``max_pages``.
+
+    The walk stops with this error rather than a quiet ``break``, because a
+    truncated result set is indistinguishable from a complete one.
+    """
