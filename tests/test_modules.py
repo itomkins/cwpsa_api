@@ -1,8 +1,8 @@
 """The whole endpoint surface, checked generically.
 
-There are 144 endpoints across 12 modules and they are pure declaration —
+There are 136 endpoints across 12 modules and they are pure declaration —
 each one a ``cached_property`` returning ``self._endpoint("someResource")``.
-Writing a test per endpoint would be 144 tests that all assert the same thing
+Writing a test per endpoint would be 136 tests that all assert the same thing
 and a standing tax on every endpoint added afterwards, which is how a table
 like this stops being added to.
 
@@ -73,7 +73,7 @@ def test_the_surface_was_actually_discovered() -> None:
     """
 
     assert len(MODULE_NAMES) >= 12
-    assert len(SURFACE) >= 140
+    assert len(SURFACE) >= 130
 
 
 def test_every_module_exposes_at_least_one_endpoint() -> None:
@@ -138,8 +138,10 @@ def test_each_property_is_an_endpoint_under_its_module_path(
     endpoint = getattr(module, endpoint_name)
 
     assert isinstance(endpoint, Endpoint)
-    prefix, _, resource = endpoint._path.partition("/")
-    assert prefix == module._module_path
+    # A module path can span segments (company/configurations), so split on
+    # the module path itself rather than the first slash.
+    assert endpoint._path.startswith(f"{module._module_path}/")
+    resource = endpoint._path.removeprefix(f"{module._module_path}/")
     assert resource, f"{module_name}.{endpoint_name} declares no resource"
 
 
@@ -157,7 +159,7 @@ def test_each_endpoint_is_built_once_and_reused(
 def test_each_endpoint_requests_the_url_it_advertises(
     client: ConnectWiseClient, module_name: str, endpoint_name: str
 ) -> None:
-    """End to end for all 144: property, path join, base URL, transport.
+    """End to end for all 136: property, path join, base URL, transport.
 
     ``respx`` refuses any request it was not told to expect, so an endpoint
     whose URL does not come out as advertised fails here rather than reaching

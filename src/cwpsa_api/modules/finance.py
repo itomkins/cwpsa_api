@@ -17,15 +17,11 @@ class FinanceModule(Module):
 
     @cached_property
     def agreement_types(self) -> Endpoint:
-        return self._endpoint("agreementTypes")
+        return self._endpoint("agreements/types")
 
     @cached_property
     def invoices(self) -> Endpoint:
         return self._endpoint("invoices")
-
-    @cached_property
-    def closed_invoices(self) -> Endpoint:
-        return self._endpoint("closedInvoices")
 
     @cached_property
     def tax_codes(self) -> Endpoint:
@@ -62,10 +58,6 @@ class FinanceModule(Module):
     @cached_property
     def gl_paths(self) -> Endpoint:
         return self._endpoint("glpaths")
-
-    @cached_property
-    def accounting(self) -> Endpoint:
-        return self._endpoint("accounting")
 
     @cached_property
     def accounting_packages(self) -> Endpoint:
