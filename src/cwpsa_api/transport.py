@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Mapping
@@ -20,6 +21,10 @@ from cwpsa_api.exceptions import (
     ServerError,
     ValidationError,
 )
+
+# The library only emits. Handlers, levels and formatting are the
+# application's business, so none are configured here.
+logger = logging.getLogger(__name__)
 
 _STATUS_MAP: dict[int, type[ConnectWiseError]] = {
     401: AuthenticationError,
@@ -116,10 +121,17 @@ class HttpTransport:
                         method, url, params=params, json=json, headers=headers
                     )
             except httpx.HTTPError as exc:
+                # The exception's type and message only, never its repr: an
+                # httpx error can carry the request, and the request carries
+                # the Authorization header.
+                reason = f"{type(exc).__name__}: {exc}"
                 if retries < self._max_retries:
-                    time.sleep(self._compute_wait(None, retries))
+                    wait = self._compute_wait(None, retries)
+                    self._log_retry(method, path, retries, reason, wait)
+                    time.sleep(wait)
                     retries += 1
                     continue
+                self._log_exhausted(method, path, retries, reason)
                 raise ConnectWiseError(f"HTTP request failed: {exc}") from exc
 
             if resp.is_success:
@@ -127,15 +139,21 @@ class HttpTransport:
 
             if resp.status_code == 401 and not refreshed and self._auth.refresh():
                 refreshed = True
+                logger.info(
+                    "%s %s: HTTP 401; auth renewed its credential, retrying once", method, path
+                )
                 continue
 
             # Retry on 429 or 5xx
-            if (resp.status_code == 429 or resp.status_code >= 500) and (
-                retries < self._max_retries
-            ):
-                time.sleep(self._compute_wait(resp, retries))
-                retries += 1
-                continue
+            if resp.status_code == 429 or resp.status_code >= 500:
+                reason = f"HTTP {resp.status_code}"
+                if retries < self._max_retries:
+                    wait = self._compute_wait(resp, retries)
+                    self._log_retry(method, path, retries, reason, wait)
+                    time.sleep(wait)
+                    retries += 1
+                    continue
+                self._log_exhausted(method, path, retries, reason)
 
             # Non-retryable error or retries exhausted
             raise self._make_exception(resp)
@@ -157,6 +175,27 @@ class HttpTransport:
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
+
+    def _log_retry(self, method: str, path: str, retries: int, reason: str, wait: float) -> None:
+        logger.warning(
+            "%s %s: attempt %d of %d failed (%s); retrying in %.1fs",
+            method,
+            path,
+            retries + 1,
+            self._max_retries + 1,
+            reason,
+            wait,
+        )
+
+    def _log_exhausted(self, method: str, path: str, retries: int, reason: str) -> None:
+        logger.warning(
+            "%s %s: giving up after %d attempt%s (%s)",
+            method,
+            path,
+            retries + 1,
+            "" if retries == 0 else "s",
+            reason,
+        )
 
     @staticmethod
     def _parse_retry_after(resp: httpx.Response) -> float | None:

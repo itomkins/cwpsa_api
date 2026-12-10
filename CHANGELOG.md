@@ -29,6 +29,11 @@ Pin an exact version; this file is how you decide whether to move.
 
 ### Added
 
+- **Logging.** Each retry and each give-up is logged at WARNING under the
+  `cwpsa_api` logger, with method, path, attempt, reason (status code or
+  exception) and delay. A 401 refresh is logged at INFO. Nothing is logged on
+  success, the library configures no handler or level, and no credential
+  reaches a log record, which a test asserts.
 - **`serialize_requests=True`** on `ConnectWiseClient`, `with_auth` and
   `HttpTransport` lets only one HTTP send through at a time, for a client
   shared across threads against one API identity. It is off by default. The
