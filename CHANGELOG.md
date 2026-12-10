@@ -9,6 +9,8 @@ Pin an exact version; this file is how you decide whether to move.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-10
+
 ### Fixed
 
 - **`cw.configurations.types` now reaches ConnectWise.** It requested
@@ -135,5 +137,6 @@ bumping.
 Initial version: transport with auth, retry and error mapping; the generic
 `Endpoint` CRUD class; 144 endpoints across 12 modules; codebase discovery.
 
-[Unreleased]: https://github.com/itomkins/cwpsa_api/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/itomkins/cwpsa_api/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/itomkins/cwpsa_api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/itomkins/cwpsa_api/releases/tag/v0.4.0
