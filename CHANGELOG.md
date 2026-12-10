@@ -9,6 +9,14 @@ Pin an exact version; this file is how you decide whether to move.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-10
+
+Two changes to check before moving your pin. Code that builds `HttpTransport`
+directly must now pass `BasicAuth(...)`. And `get_all` raises
+`PaginationLimitError` past 1000 full pages (pass `max_pages` to go further).
+Everything else is additive: caller-supplied auth for use behind a gateway,
+request counting, opt-in serialisation and retry logging.
+
 ### Changed
 
 - **`HttpTransport` takes an `Auth` object** instead of four credential
@@ -185,6 +193,7 @@ bumping.
 Initial version: transport with auth, retry and error mapping; the generic
 `Endpoint` CRUD class; 144 endpoints across 12 modules; codebase discovery.
 
-[Unreleased]: https://github.com/itomkins/cwpsa_api/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/itomkins/cwpsa_api/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/itomkins/cwpsa_api/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/itomkins/cwpsa_api/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/itomkins/cwpsa_api/releases/tag/v0.4.0
