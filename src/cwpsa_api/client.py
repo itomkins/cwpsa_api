@@ -46,6 +46,11 @@ class ConnectWiseClient:
 
     When *api_url* is provided, *host* and *codebase* are ignored.
 
+    Pass ``serialize_requests=True`` when one client is shared across threads
+    and the account's API identity should see one request at a time. Off by
+    default, so a single-threaded script pays nothing. Backoff sleeps happen
+    outside the lock, so one thread's 429 does not stall the others.
+
     Supports context-manager protocol for clean resource teardown::
 
         with ConnectWiseClient(...) as cw:
@@ -65,6 +70,7 @@ class ConnectWiseClient:
         timeout: float = 30.0,
         max_retries: int = 3,
         backoff_factor: float = 1.0,
+        serialize_requests: bool = False,
     ) -> None:
         if api_url is not None:
             base_url = api_url.rstrip("/")
@@ -79,6 +85,7 @@ class ConnectWiseClient:
             timeout=timeout,
             max_retries=max_retries,
             backoff_factor=backoff_factor,
+            serialize_requests=serialize_requests,
         )
 
     @classmethod
@@ -90,6 +97,7 @@ class ConnectWiseClient:
         timeout: float = 30.0,
         max_retries: int = 3,
         backoff_factor: float = 1.0,
+        serialize_requests: bool = False,
     ) -> ConnectWiseClient:
         """Build a client that authenticates with a caller-supplied *auth*.
 
@@ -110,6 +118,7 @@ class ConnectWiseClient:
             timeout=timeout,
             max_retries=max_retries,
             backoff_factor=backoff_factor,
+            serialize_requests=serialize_requests,
         )
         return client
 

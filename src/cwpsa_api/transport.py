@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Mapping
+from contextlib import AbstractContextManager, nullcontext
 from typing import Any
 
 import httpx
@@ -44,6 +45,7 @@ class HttpTransport:
         timeout: float = 30.0,
         max_retries: int = 3,
         backoff_factor: float = 1.0,
+        serialize_requests: bool = False,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._max_retries = max_retries
@@ -51,6 +53,12 @@ class HttpTransport:
         self._auth = auth
         self._request_count = 0
         self._count_lock = threading.Lock()
+        # Held around the HTTP send only. The auth headers are fetched and the
+        # backoff sleep happens outside it, so a thread waiting out its own 429
+        # does not stall every other thread sharing this client.
+        self._send_lock: AbstractContextManager[object] = (
+            threading.Lock() if serialize_requests else nullcontext()
+        )
 
         # Only what is not a credential lives on the client. Auth headers are
         # asked for on each attempt (see ``request``), so one that expires can
@@ -101,10 +109,12 @@ class HttpTransport:
         while True:
             with self._count_lock:
                 self._request_count += 1
+            headers = dict(self._auth.headers())
             try:
-                resp = self._client.request(
-                    method, url, params=params, json=json, headers=dict(self._auth.headers())
-                )
+                with self._send_lock:
+                    resp = self._client.request(
+                        method, url, params=params, json=json, headers=headers
+                    )
             except httpx.HTTPError as exc:
                 if retries < self._max_retries:
                     time.sleep(self._compute_wait(None, retries))
