@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -48,6 +49,8 @@ class HttpTransport:
         self._max_retries = max_retries
         self._backoff_factor = backoff_factor
         self._auth = auth
+        self._request_count = 0
+        self._count_lock = threading.Lock()
 
         # Only what is not a credential lives on the client. Auth headers are
         # asked for on each attempt (see ``request``), so one that expires can
@@ -96,6 +99,8 @@ class HttpTransport:
         refreshed = False
 
         while True:
+            with self._count_lock:
+                self._request_count += 1
             try:
                 resp = self._client.request(
                     method, url, params=params, json=json, headers=dict(self._auth.headers())
@@ -124,6 +129,16 @@ class HttpTransport:
 
             # Non-retryable error or retries exhausted
             raise self._make_exception(resp)
+
+    @property
+    def request_count(self) -> int:
+        """HTTP attempts made so far, retries included.
+
+        Every attempt spends ConnectWise's rate budget the same way, so a retry
+        counts exactly as the first try did. That is also why the count cannot
+        be reconstructed by the caller, who sees one call either way.
+        """
+        return self._request_count
 
     def close(self) -> None:
         """Close the underlying ``httpx.Client``."""

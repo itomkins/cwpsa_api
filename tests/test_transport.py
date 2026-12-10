@@ -16,6 +16,7 @@ import httpx
 import pytest
 import respx
 
+from cwpsa_api import ConnectWiseClient
 from cwpsa_api.auth import BasicAuth
 from cwpsa_api.exceptions import (
     AuthenticationError,
@@ -418,3 +419,60 @@ def test_max_retries_zero_means_exactly_one_attempt(sleeps: list[float]) -> None
 
     assert route.call_count == 1
     assert sleeps == []
+
+
+# ----------------------------------------------------------------------
+# Request counting
+# ----------------------------------------------------------------------
+
+
+@respx.mock
+def test_every_attempt_is_counted_retries_included(sleeps: list[float]) -> None:
+    """A retry spends the rate budget exactly as the first attempt did, and the
+    caller cannot see it happen, so the transport has to count it."""
+
+    respx.get(TICKETS).mock(
+        side_effect=[httpx.Response(503), httpx.Response(429), httpx.Response(200, json=[])]
+    )
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=3)
+
+    http.request("GET", "service/tickets")
+
+    assert http.request_count == 3
+    http.close()
+
+
+@respx.mock
+def test_attempts_that_fail_at_the_network_are_counted(sleeps: list[float]) -> None:
+    respx.get(TICKETS).mock(
+        side_effect=[httpx.ConnectError("refused"), httpx.Response(200, json=[])]
+    )
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=1)
+
+    http.request("GET", "service/tickets")
+
+    assert http.request_count == 2
+    http.close()
+
+
+@respx.mock
+def test_a_failed_request_still_counts_what_it_spent(sleeps: list[float]) -> None:
+    respx.get(TICKETS).mock(return_value=httpx.Response(500))
+    http = HttpTransport(API_URL, BasicAuth(**CREDENTIALS), max_retries=2)
+
+    with pytest.raises(ServerError):
+        http.request("GET", "service/tickets")
+
+    assert http.request_count == 3
+    http.close()
+
+
+@respx.mock
+def test_the_count_is_readable_from_the_client() -> None:
+    respx.get(TICKETS).mock(return_value=httpx.Response(200, json=[]))
+
+    with ConnectWiseClient(**CREDENTIALS, api_url=API_URL, max_retries=0) as cw:
+        assert cw.request_count == 0
+        cw.service.tickets.get()
+        cw.service.tickets.get()
+        assert cw.request_count == 2

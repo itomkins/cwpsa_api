@@ -29,6 +29,10 @@ Pin an exact version; this file is how you decide whether to move.
 
 ### Added
 
+- **`ConnectWiseClient.request_count`** (and `HttpTransport.request_count`):
+  HTTP attempts made so far, counting retries, the 401 refresh retry and
+  attempts that failed at the network. Read it before and after a piece of
+  work to see what it cost against the account's API rate budget.
 - **`ConnectWiseClient.with_auth(auth, api_url=...)`** builds a client that
   authenticates with a caller-supplied `Auth`, for reaching ConnectWise through
   an API gateway. It runs no codebase discovery and sends no `clientId` unless
