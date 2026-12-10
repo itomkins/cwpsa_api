@@ -29,6 +29,11 @@ Pin an exact version; this file is how you decide whether to move.
 
 ### Added
 
+- **`serialize_requests=True`** on `ConnectWiseClient`, `with_auth` and
+  `HttpTransport` lets only one HTTP send through at a time, for a client
+  shared across threads against one API identity. It is off by default. The
+  backoff sleep happens outside the lock, so a thread waiting out its own 429
+  does not stall the others.
 - **`ConnectWiseClient.request_count`** (and `HttpTransport.request_count`):
   HTTP attempts made so far, counting retries, the 401 refresh retry and
   attempts that failed at the network. Read it before and after a piece of
